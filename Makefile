@@ -9,9 +9,9 @@ setup-gradle:
 	chmod +x gradlew
 
 init:
-	./gradlew classes testClasses
-	npm --prefix frontend install
-	npm --prefix open-api install
+	cmd.exe //c gradlew.bat classes testClasses
+	cmd.exe //c npm.cmd --prefix frontend install
+	cmd.exe //c npm.cmd --prefix open-api install
 
 # --- Локальна розробка (Завдання після Лекції 2) ---
 up-db:
@@ -38,13 +38,13 @@ run-rank:
 	VTH_ENVIRONMENT=dev ./gradlew :rank-calculator-service:run
 
 dev-frontend:
-	npm --prefix frontend run dev
+	cmd.exe //c npm.cmd --prefix frontend run dev
 
 dev-mock:
-	npm --prefix frontend run dev:mock
+	cmd.exe //c npm.cmd --prefix frontend run dev:mock
 
 dev-api:
-	npm --prefix open-api run dev
+	cmd.exe //c npm.cmd --prefix open-api run dev
 
 # --- Збірка Docker-образів та деплой у Google Cloud Run + Neon ---
 build-docker:
@@ -76,4 +76,4 @@ deploy-cloud: build-docker
 	echo "VITE_ANALYTICS_SERVICE_URL=$$ANALYTICS_URL"
 
 deploy-frontend:
-	npm --prefix frontend run deploy
+	cmd.exe //c npm.cmd --prefix frontend run deploy
