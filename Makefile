@@ -12,9 +12,9 @@ setup-gradle:
 	chmod +x gradlew
 
 init:
-	cmd.exe //c gradlew.bat classes testClasses
-	cmd.exe //c npm.cmd --prefix frontend install
-	cmd.exe //c npm.cmd --prefix open-api install
+	./gradlew classes testClasses
+	npm --prefix frontend install
+	npm --prefix open-api install
 
 # --- Локальна розробка (Завдання після Лекції 2) ---
 up-db:
@@ -41,13 +41,13 @@ run-rank:
 	VTH_ENVIRONMENT=dev ./gradlew :rank-calculator-service:run
 
 dev-frontend:
-	cmd.exe //c npm.cmd --prefix frontend run dev
+	npm --prefix frontend run dev
 
 dev-mock:
-	cmd.exe //c npm.cmd --prefix frontend run dev:mock
+	npm --prefix frontend run dev:mock
 
 dev-api:
-	cmd.exe //c npm.cmd --prefix open-api run dev
+	npm --prefix open-api run dev
 
 # --- Збірка Docker-образів та деплой у Google Cloud Run + Neon ---
 LOAD_ENV = test -f .env.cloud || (echo "ERROR: .env.cloud not found." && exit 1); \
