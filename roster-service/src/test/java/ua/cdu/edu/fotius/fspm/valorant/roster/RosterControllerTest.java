@@ -483,4 +483,13 @@ class RosterControllerTest {
             assertCleanError(ex, HttpStatus.BAD_REQUEST, "ROSTER_NOT_IN_DRAFT");
         }
     }
+
+    @Test
+    @DisplayName("GIVEN running roster-service THEN GET /api/v1/health returns 200 OK without auth")
+    void testHealthReturns200() {
+        var res = client.toBlocking().exchange(HttpRequest.GET("/api/v1/health"), String.class);
+        assertEquals(HttpStatus.OK, res.getStatus());
+        assertTrue(res.body().contains("\"status\":\"UP\""));
+        assertTrue(res.body().contains("\"database\":\"UP\""));
+    }
 }

@@ -307,6 +307,16 @@ paths:
         '200':
           description: RR Delta & Tier Status
 
+  /api/v1/health:
+    get:
+      summary: Health check endpoint
+      tags: [Observability]
+      responses:
+        '200':
+          description: Service is healthy
+        '503':
+          description: Service or database is unavailable  
+
 components:
   securitySchemes:
     bearerAuth:
