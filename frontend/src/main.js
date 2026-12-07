@@ -310,6 +310,9 @@ export function renderRosterUI(roster, reason = 'unknown') {
             const removeLink = roster._links && roster._links[`remove_agent_${member.agentKey}`];
             const hasRemovePermission = removeLink !== undefined;
             
+            const transferLink = roster._links && roster._links.transfer_captain;
+            const canTransfer = Boolean(transferLink) && member.roleType !== 'CAPTAIN';
+            
             grid.innerHTML += `
                 <div class="bg-valodark/90 border border-gray-700/80 rounded-lg p-3 flex items-center space-x-3 clip-card">
                     <img src="${agentIcon}"
@@ -328,6 +331,14 @@ export function renderRosterUI(roster, reason = 'unknown') {
                             <path d="M18 6l-12 12"></path>
                             <path d="M6 6l12 12"></path>
                         </svg>
+                    </button>
+                    ` : ''}
+                    ${canTransfer ? `
+                    <button type="button"
+                            data-transfer-captain="${member.playerId}"
+                            onclick="transferCaptain('${member.playerId}')"
+                            class="text-[10px] font-mono bg-amber-600/80 hover:bg-amber-500 text-white px-2 py-1 rounded uppercase">
+                        Make Captain
                     </button>
                     ` : ''}
                 </div>
@@ -681,6 +692,51 @@ export function isValidMatchResult(data) {
     return !!data
         && Number.isFinite(data.deltaRR)
         && typeof data.tierStatus === 'string';
+}
+
+export async function transferCaptain(newCaptainId) {
+    const link = currentRoster?._links?.transfer_captain;
+    if (!link) return;
+
+    const token = localStorage.getItem('jwt_token') || 'mock-jwt-token';
+
+    if (ROSTER_SERVICE === 'mock') {
+        currentRoster.captainId = newCaptainId;
+        currentRoster.members = currentRoster.members.map(m => ({
+            ...m,
+            roleType: m.playerId === newCaptainId ? 'CAPTAIN' : 'PLAYER'
+        }));
+        currentRoster._links = mockServerLinks(currentRoster);
+        renderRosterUI(currentRoster);
+        return;
+    }
+
+    const res = await apiFetch(resolveHalUrl(link.href), {
+        method: link.method || 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Player-Id': CURRENT_USER_ID,
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ newCaptainId })
+    });
+
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || `Transfer captain failed (${res.status})`);
+    }
+
+    await loadRoster();
+}
+
+if (typeof window !== 'undefined') {
+    window.transferCaptain = async (newCaptainId) => {
+        try {
+            await transferCaptain(newCaptainId);
+        } catch (err) {
+            alert(err.message);
+        }
+    };
 }
 
 function renderMatchResult(data) {
