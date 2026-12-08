@@ -1,5 +1,16 @@
 package ua.cdu.edu.fotius.fspm.valorant.roster;
 
+import org.jdbi.v3.core.Jdbi;
+import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.client.HttpClient;
@@ -7,15 +18,7 @@ import io.micronaut.http.client.annotation.Client;
 import io.micronaut.http.client.exceptions.HttpClientResponseException;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
-import org.jdbi.v3.core.Jdbi;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Test;
 import ua.cdu.edu.fotius.fspm.valorant.roster.infrastructure.rest.RosterController;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @MicronautTest
 class RosterControllerTest {
@@ -412,5 +415,81 @@ class RosterControllerTest {
             assertFalse(body.contains("\"submit_match\""));
             assertFalse(body.contains("\"lock_in\""));
         }
+    }
+        @Nested
+    @DisplayName("GIVEN transferCaptain error scenarios")
+    class TransferCaptainErrorTests {
+
+        private void addMember(String token, int slot, String playerId, String agent) {
+            var req = HttpRequest.POST("/api/v1/rosters/" + TEST_ROSTER_ID + "/agents",
+                    new RosterController.AddAgentRequest(slot, playerId, agent))
+                .header("X-Player-Id", "p-001")
+                .header("Authorization", "Bearer " + token);
+            client.toBlocking().exchange(req, String.class);
+        }
+
+        private HttpClientResponseException putCaptainExpectError(String token, String actorId, String newCaptainId) {
+            var req = HttpRequest.PUT("/api/v1/rosters/" + TEST_ROSTER_ID + "/captain",
+                    new RosterController.TransferCaptainRequest(newCaptainId))
+                .header("X-Player-Id", actorId)
+                .header("Authorization", "Bearer " + token);
+            return assertThrows(HttpClientResponseException.class,
+                () -> client.toBlocking().exchange(req, String.class));
+        }
+
+        private void assertCleanError(HttpClientResponseException ex, HttpStatus status, String code) {
+            assertEquals(status, ex.getStatus());
+            String body = ex.getResponse().getBody(String.class).orElse("");
+            assertTrue(body.contains("\"code\":\"" + code + "\""));
+            assertTrue(body.contains("\"message\":"));
+            assertFalse(body.contains("stackTrace") || body.contains("Exception"));
+        }
+
+        @Test
+        void testNonCaptainReturns403() throws Exception {
+            String token = authToken();
+            addMember(token, 1, "p-002", "omen");
+            addMember(token, 2, "p-003", "jett");
+            var ex = putCaptainExpectError(token, "p-002", "p-003");
+            assertCleanError(ex, HttpStatus.FORBIDDEN, "FORBIDDEN_NOT_CAPTAIN");
+        }
+
+        @Test
+        void testNonMemberReturns404() throws Exception {
+            var ex = putCaptainExpectError(authToken(), "p-001", "p-999");
+            assertCleanError(ex, HttpStatus.NOT_FOUND, "NOT_FOUND_MEMBER");
+        }
+
+        @Test
+        void testLockedRosterReturns400() throws Exception {
+            String token = authToken();
+            addMember(token, 1, "p-001", "jett");
+            addMember(token, 2, "p-002", "omen");
+            client.toBlocking().exchange(HttpRequest.POST("/api/v1/rosters/" + TEST_ROSTER_ID + "/lock", "")
+                .header("X-Player-Id", "p-001").header("Authorization", "Bearer " + token), String.class);
+
+            var ex = putCaptainExpectError(token, "p-001", "p-002");
+            assertCleanError(ex, HttpStatus.BAD_REQUEST, "ROSTER_NOT_IN_DRAFT");
+        }
+
+        @Test
+        void testArchivedRosterReturns400() throws Exception {
+            String token = authToken();
+            addMember(token, 1, "p-002", "omen");
+            client.toBlocking().exchange(HttpRequest.POST("/api/v1/rosters/" + TEST_ROSTER_ID + "/archive", "")
+                .header("X-Player-Id", "p-001").header("Authorization", "Bearer " + token), String.class);
+
+            var ex = putCaptainExpectError(token, "p-001", "p-002");
+            assertCleanError(ex, HttpStatus.BAD_REQUEST, "ROSTER_NOT_IN_DRAFT");
+        }
+    }
+
+    @Test
+    @DisplayName("GIVEN running roster-service THEN GET /api/v1/health returns 200 OK without auth")
+    void testHealthReturns200() {
+        var res = client.toBlocking().exchange(HttpRequest.GET("/api/v1/health"), String.class);
+        assertEquals(HttpStatus.OK, res.getStatus());
+        assertTrue(res.body().contains("\"status\":\"UP\""));
+        assertTrue(res.body().contains("\"database\":\"UP\""));
     }
 }
